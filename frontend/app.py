@@ -424,11 +424,6 @@ def analyze_email():
 
 
 if __name__ == '__main__':
-    print("\n" + "="*60)
-    print("🔍 Phishing Email Scanner - Web Interface")
-    print("="*60)
-    print("\nStarting Flask application...")
-    print("Access the web interface at: http://localhost:5000")
-    print("\nPress CTRL+C to stop the server\n")
-
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    port = int(os.environ.get('PORT', 5000))
+    print(f"\nStarting Phishing Email Scanner on port {port}...")
+    app.run(debug=False, host='0.0.0.0', port=port)
