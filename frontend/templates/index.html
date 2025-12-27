@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing Email Scanner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Main Content -->
+        <main class="main-content">
+            <header>
+                <h1>Phishing Email Scanner</h1>
+                <p class="subtitle">Explainable ML-based phishing detection with selective LLM escalation</p>
+            </header>
+
+            <div class="form-section">
+                <h2>Enter Email to Analyze</h2>
+                <form id="email-form">
+                    <div class="form-group">
+                        <label for="sender">Sender Email Address:</label>
+                        <input type="email" id="sender" name="sender" required placeholder="sender@example.com">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="subject">Subject Line:</label>
+                        <input type="text" id="subject" name="subject" required placeholder="Email subject">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="body">Email Body:</label>
+                        <textarea id="body" name="body" rows="8" required placeholder="Paste email content here..."></textarea>
+                    </div>
+
+                    <button type="submit" id="analyze-btn">Analyze Email</button>
+                </form>
+            </div>
+
+            <div id="loading" class="loading hidden">
+                <p>Analyzing email... </p>
+            </div>
+
+            <div id="results" class="results hidden">
+                <h2>Analysis Results</h2>
+
+                <!-- Verdict Card -->
+                <div id="verdict-card" class="verdict-card">
+                    <div class="verdict-header">
+                        <h3>Final Verdict: <span id="verdict-text"></span></h3>
+                        <p class="risk-score">Risk Score: <span id="risk-score"></span>%</p>
+                        <p class="confidence">Model Confidence: <span id="confidence"></span>%</p>
+                    </div>
+                    <div class="risk-bar-container">
+                        <div class="risk-bar">
+                            <div id="risk-bar-fill" class="risk-bar-fill"></div>
+                            <div class="risk-thresholds">
+                                <span class="threshold safe-threshold">44</span>
+                                <span class="threshold suspicious-threshold">70</span>
+                            </div>
+                        </div>
+                        <div class="risk-labels">
+                            <span class="safe-label">Safe</span>
+                            <span class="suspicious-label">Suspicious</span>
+                            <span class="phishing-label">Phishing</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ML Analysis -->
+                <div class="analysis-section">
+                    <h3>ML Analysis</h3>
+                    <p class="section-description">Key features that influenced the classification:</p>
+                    <ul id="ml-features" class="feature-list"></ul>
+                </div>
+
+                <!-- LLM Review (if escalated) -->
+                <div id="llm-section" class="analysis-section hidden">
+                    <h3>LLM Review</h3>
+                    <div class="escalation-badge">
+                        <span id="escalation-badge-text"></span>
+                    </div>
+                    <p id="llm-explanation" class="llm-text"></p>
+                    <p class="llm-meta">
+                        <small>
+                            Escalation reason: <span id="llm-reason"></span> |
+                            Provider: <span id="llm-provider"></span>
+                        </small>
+                    </p>
+                </div>
+
+                <!-- User Guidance -->
+                <div class="guidance-section">
+                    <h3>User Guidance</h3>
+                    <div id="guidance-content" class="guidance-content"></div>
+                </div>
+
+                <!-- Additional Info (Collapsible) -->
+                <div class="additional-info-section">
+                    <button class="collapsible-header" id="additional-info-toggle">
+                        <span>Additional Info</span>
+                        <span class="toggle-icon">+</span>
+                    </button>
+                    <div id="additional-info-content" class="collapsible-content hidden">
+
+                        <!-- Risk Score Breakdown -->
+                        <div class="info-block">
+                            <h4>Risk Score Analysis</h4>
+                            <div class="info-grid">
+                                <div class="info-item">
+                                    <span class="info-label">Risk Score</span>
+                                    <span id="info-risk-score" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Probability Safe</span>
+                                    <span id="info-prob-safe" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Probability Phishing</span>
+                                    <span id="info-prob-phishing" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Distance to Next Category</span>
+                                    <span id="info-distance" class="info-value"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Top Features Detailed -->
+                        <div class="info-block">
+                            <h4>Top 10 Contributing Features</h4>
+                            <table class="features-table">
+                                <thead>
+                                    <tr>
+                                        <th>Rank</th>
+                                        <th>Feature</th>
+                                        <th>Importance</th>
+                                        <th>Value</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="features-table-body"></tbody>
+                            </table>
+                        </div>
+
+                        <!-- Feature Categories -->
+                        <div class="info-block">
+                            <h4>Feature Categories Breakdown</h4>
+                            <div class="category-cards">
+                                <div class="category-card">
+                                    <h5>Linguistic Features</h5>
+                                    <ul id="linguistic-features"></ul>
+                                </div>
+                                <div class="category-card">
+                                    <h5>Structural Features</h5>
+                                    <ul id="structural-features"></ul>
+                                </div>
+                                <div class="category-card">
+                                    <h5>Metadata Features</h5>
+                                    <ul id="metadata-features"></ul>
+                                </div>
+                                <div class="category-card">
+                                    <h5>High-Impact Indicators</h5>
+                                    <ul id="high-impact-features"></ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Escalation Analysis -->
+                        <div class="info-block">
+                            <h4>LLM Escalation Analysis</h4>
+                            <div class="info-grid">
+                                <div class="info-item">
+                                    <span class="info-label">Escalation Triggered</span>
+                                    <span id="info-escalated" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Reason</span>
+                                    <span id="info-escalation-reason" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">LLM Available</span>
+                                    <span id="info-llm-available" class="info-value"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Email Statistics -->
+                        <div class="info-block">
+                            <h4>Email Statistics</h4>
+                            <div class="info-grid">
+                                <div class="info-item">
+                                    <span class="info-label">Total Characters</span>
+                                    <span id="info-chars" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Total Words</span>
+                                    <span id="info-words" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Sentences</span>
+                                    <span id="info-sentences" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Avg Word Length</span>
+                                    <span id="info-avg-word" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Uppercase Ratio</span>
+                                    <span id="info-uppercase" class="info-value"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Model Info -->
+                        <div class="info-block">
+                            <h4>Model Information</h4>
+                            <div class="info-grid">
+                                <div class="info-item">
+                                    <span class="info-label">Model Type</span>
+                                    <span id="info-model-type" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Confidence</span>
+                                    <span id="info-model-confidence" class="info-value"></span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Features Used</span>
+                                    <span id="info-features-count" class="info-value"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="meta-info">
+                    <p><small>Processing time: <span id="processing-time"></span>s</small></p>
+                </div>
+            </div>
+
+            <div id="error" class="error hidden">
+                <h3>Error</h3>
+                <p id="error-message"></p>
+            </div>
+
+            <footer>
+                <p>Explainable Phishing Email Scanner | <a href="https://www.kaggle.com/datasets/naserabdullahalam/phishing-email-dataset" target="_blank">Kaggle Phishing Email Dataset</a></p>
+            </footer>
+        </main>
+
+        <!-- Right Sidebar: Test Samples (Collapsible) -->
+        <aside class="sidebar">
+            <button class="sidebar-header" id="samples-toggle">
+                <div>
+                    <h3>Test Samples</h3>
+                    <p class="sidebar-subtitle">Click to load sample emails</p>
+                </div>
+                <span class="toggle-icon">+</span>
+            </button>
+            <div id="samples-list" class="samples-list hidden">
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        // Test Samples toggle - load only on first click
+        let samplesLoaded = false;
+        document.getElementById('samples-toggle').addEventListener('click', async function() {
+            const content = document.getElementById('samples-list');
+            const icon = this.querySelector('.toggle-icon');
+
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                icon.textContent = '-';
+
+                // Load samples on first open
+                if (!samplesLoaded) {
+                    content.innerHTML = '<p class="loading-samples">Loading samples...</p>';
+                    try {
+                        const response = await fetch('/test-samples');
+                        const samples = await response.json();
+                        displaySamples(samples);
+                        samplesLoaded = true;
+                    } catch (error) {
+                        content.innerHTML = '<p class="error-text">Failed to load samples</p>';
+                    }
+                }
+            } else {
+                content.classList.add('hidden');
+                icon.textContent = '+';
+            }
+        });
+
+        function displaySamples(samples) {
+            const container = document.getElementById('samples-list');
+            container.innerHTML = '';
+
+            samples.forEach((sample, index) => {
+                const div = document.createElement('div');
+                div.className = 'sample-item';
+
+                // Remove the label prefix from name and display just the description
+                const displayName = sample.name.replace(/^(Safe|Phishing|Suspicious): /, '');
+
+                div.innerHTML = `
+                    <span class="sample-number">${index + 1}</span>
+                    <span class="sample-name">${displayName}</span>
+                `;
+
+                div.addEventListener('click', () => {
+                    document.getElementById('sender').value = sample.sender;
+                    document.getElementById('subject').value = sample.subject;
+                    document.getElementById('body').value = sample.body;
+
+                    // Highlight selected sample
+                    document.querySelectorAll('.sample-item').forEach(s => s.classList.remove('selected'));
+                    div.classList.add('selected');
+
+                    // Clear previous results
+                    document.getElementById('results').classList.add('hidden');
+                    document.getElementById('error').classList.add('hidden');
+
+                    // Reset Additional Info to collapsed state
+                    document.getElementById('additional-info-content').classList.add('hidden');
+                    document.querySelector('#additional-info-toggle .toggle-icon').textContent = '+';
+                });
+
+                container.appendChild(div);
+            });
+        }
+
+        // Additional Info toggle
+        document.getElementById('additional-info-toggle').addEventListener('click', function() {
+            const content = document.getElementById('additional-info-content');
+            const icon = this.querySelector('.toggle-icon');
+
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                icon.textContent = '-';
+            } else {
+                content.classList.add('hidden');
+                icon.textContent = '+';
+            }
+        });
+
+        // Form submission handler
+        document.getElementById('email-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const sender = document.getElementById('sender').value;
+            const subject = document.getElementById('subject').value;
+            const body = document.getElementById('body').value;
+
+            // Show loading, hide results and errors
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('results').classList.add('hidden');
+            document.getElementById('error').classList.add('hidden');
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        sender: sender,
+                        subject: subject,
+                        body: body
+                    })
+                });
+
+                const data = await response.json();
+
+                document.getElementById('loading').classList.add('hidden');
+
+                if (data.error) {
+                    document.getElementById('error-message').textContent = data.error;
+                    document.getElementById('error').classList.remove('hidden');
+                    return;
+                }
+
+                displayResults(data.result, data.processing_time, data.additional_info);
+
+            } catch (error) {
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('error-message').textContent = 'Network error: ' + error.message;
+                document.getElementById('error').classList.remove('hidden');
+            }
+        });
+
+        function displayResults(result, processingTime, additionalInfo) {
+            const verdictCard = document.getElementById('verdict-card');
+            const verdict = result.risk_assessment.classification;
+            const riskScore = Math.round(result.risk_assessment.risk_score);
+            const confidence = result.risk_assessment.confidence ?
+                               Math.round(result.risk_assessment.confidence * 100) : 'N/A';
+
+            // Set verdict text and color
+            document.getElementById('verdict-text').textContent = verdict;
+            document.getElementById('risk-score').textContent = riskScore;
+            document.getElementById('confidence').textContent = confidence;
+
+            // Update risk bar
+            document.getElementById('risk-bar-fill').style.width = riskScore + '%';
+
+            // Color code based on classification
+            verdictCard.className = 'verdict-card';
+            const riskBarFill = document.getElementById('risk-bar-fill');
+            if (verdict === 'Safe') {
+                verdictCard.classList.add('safe');
+                riskBarFill.className = 'risk-bar-fill safe';
+            } else if (verdict === 'Suspicious') {
+                verdictCard.classList.add('suspicious');
+                riskBarFill.className = 'risk-bar-fill suspicious';
+            } else if (verdict === 'Phishing') {
+                verdictCard.classList.add('phishing');
+                riskBarFill.className = 'risk-bar-fill phishing';
+            }
+
+            // Display ML features
+            const featuresList = document.getElementById('ml-features');
+            featuresList.innerHTML = '';
+            result.feature_analysis.human_readable_features.forEach(feature => {
+                const li = document.createElement('li');
+                li.textContent = feature;
+                featuresList.appendChild(li);
+            });
+
+            // Display LLM review if present
+            const llmSection = document.getElementById('llm-section');
+            if (result.llm_review) {
+                document.getElementById('llm-explanation').textContent = result.llm_review.explanation_text;
+                document.getElementById('llm-reason').textContent = result.llm_review.escalation_reason;
+                document.getElementById('llm-provider').textContent = result.llm_review.llm_provider;
+                document.getElementById('escalation-badge-text').textContent =
+                    result.llm_review.escalation_reason === 'borderline_score' ?
+                    'Borderline Case' : 'High-Impact Context';
+                llmSection.classList.remove('hidden');
+            } else {
+                llmSection.classList.add('hidden');
+            }
+
+            // Display user guidance
+            const guidanceContent = document.getElementById('guidance-content');
+            guidanceContent.innerHTML = '';
+            result.user_guidance.actions.forEach(action => {
+                const p = document.createElement('p');
+                p.textContent = action;
+                guidanceContent.appendChild(p);
+            });
+
+            // Display processing time
+            document.getElementById('processing-time').textContent = processingTime.toFixed(3);
+
+            // === ADDITIONAL INFO ===
+            if (additionalInfo) {
+                // Risk Score Analysis
+                document.getElementById('info-risk-score').textContent =
+                    additionalInfo.risk_breakdown.score + '%';
+                document.getElementById('info-prob-safe').textContent =
+                    additionalInfo.risk_breakdown.probability_safe + '%';
+                document.getElementById('info-prob-phishing').textContent =
+                    additionalInfo.risk_breakdown.probability_phishing + '%';
+                document.getElementById('info-distance').textContent =
+                    additionalInfo.risk_breakdown.distance_to_next_category + ' points';
+
+                // Top Features Table
+                const tableBody = document.getElementById('features-table-body');
+                tableBody.innerHTML = '';
+                additionalInfo.top_features_detailed.forEach((feature, index) => {
+                    const tr = document.createElement('tr');
+                    const isActive = feature.value > 0;
+                    tr.className = isActive ? 'active-feature' : 'inactive-feature';
+                    tr.innerHTML = `
+                        <td>${index + 1}</td>
+                        <td>${feature.name.replace(/_/g, ' ')}</td>
+                        <td>${feature.importance}%</td>
+                        <td>${typeof feature.value === 'number' ?
+                             (feature.value % 1 === 0 ? feature.value : feature.value.toFixed(3)) :
+                             feature.value}</td>
+                        <td class="${isActive ? 'status-active' : 'status-inactive'}">
+                            ${isActive ? 'Active' : 'Inactive'}
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+
+                // Feature Categories
+                displayFeatureCategory('linguistic-features',
+                    additionalInfo.feature_categories.linguistic);
+                displayFeatureCategory('structural-features',
+                    additionalInfo.feature_categories.structural);
+                displayFeatureCategory('metadata-features',
+                    additionalInfo.feature_categories.metadata);
+                displayFeatureCategory('high-impact-features',
+                    additionalInfo.feature_categories.high_impact);
+
+                // Escalation Info
+                document.getElementById('info-escalated').textContent =
+                    additionalInfo.escalation_info.should_escalate ? 'Yes' : 'No';
+                document.getElementById('info-escalated').className =
+                    'info-value ' + (additionalInfo.escalation_info.should_escalate ? 'highlight-yes' : '');
+                document.getElementById('info-escalation-reason').textContent =
+                    additionalInfo.escalation_info.reason_description;
+                document.getElementById('info-llm-available').textContent =
+                    additionalInfo.escalation_info.llm_available ? 'Yes' : 'No';
+
+                // Email Statistics
+                document.getElementById('info-chars').textContent =
+                    additionalInfo.email_stats.total_chars;
+                document.getElementById('info-words').textContent =
+                    additionalInfo.email_stats.total_words;
+                document.getElementById('info-sentences').textContent =
+                    additionalInfo.email_stats.total_sentences;
+                document.getElementById('info-avg-word').textContent =
+                    additionalInfo.email_stats.avg_word_length + ' chars';
+                document.getElementById('info-uppercase').textContent =
+                    additionalInfo.email_stats.uppercase_ratio + '%';
+
+                // Model Info
+                document.getElementById('info-model-type').textContent =
+                    additionalInfo.model_info.type === 'random_forest' ?
+                    'Random Forest' : 'Logistic Regression';
+                document.getElementById('info-model-confidence').textContent =
+                    additionalInfo.model_info.confidence + '%';
+                document.getElementById('info-features-count').textContent =
+                    additionalInfo.model_info.total_features_used;
+            }
+
+            // Show results
+            document.getElementById('results').classList.remove('hidden');
+        }
+
+        function displayFeatureCategory(elementId, features) {
+            const ul = document.getElementById(elementId);
+            ul.innerHTML = '';
+
+            for (const [name, value] of Object.entries(features)) {
+                const li = document.createElement('li');
+                const isActive = value > 0;
+                li.className = isActive ? 'active' : 'inactive';
+                li.innerHTML = `
+                    <span class="feature-name">${name.replace(/_/g, ' ')}</span>
+                    <span class="feature-value">${typeof value === 'number' && value % 1 !== 0 ?
+                                                  value.toFixed(3) : value}</span>
+                `;
+                ul.appendChild(li);
+            }
+        }
+    </script>
+</body>
+</html>
